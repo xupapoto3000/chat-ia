@@ -37,6 +37,8 @@ header h1{font-size:16px;margin:0;flex:1;text-align:center;overflow:hidden;white
 .wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
 .m{white-space:pre-wrap;overflow-wrap:anywhere}
 .m.u{align-self:flex-end;background:var(--user);padding:10px 14px;border-radius:18px;max-width:85%}
+code{background:var(--side);padding:1px 5px;border-radius:5px;font-family:ui-monospace,Consolas,monospace;font-size:.9em}
+pre{background:var(--side);padding:10px 12px;border-radius:10px;overflow-x:auto;margin:6px 0;font-family:ui-monospace,Consolas,monospace;font-size:.9em;white-space:pre}
 .vacio{text-align:center;color:var(--muted);margin-top:16vh}
 .vacio .lg{font-size:44px}
 .vacio h2{color:var(--text);font-size:24px;margin:8px 0 6px}
@@ -66,7 +68,7 @@ body.open #side{transform:none}body.open #veil{display:block}}
 <form onsubmit="return false"><div class="caja"><textarea id="t" rows="1" placeholder="Escribe un mensaje…"></textarea><button id="enviar" type="button" aria-label="Enviar">↑</button></div></form>
 </main>
 <script>
-const WORKER_URL="https://wuajaja.scottvillegas2.workers.dev";const SISTEMA_NO_USADO="https://wuajaja.scottvillegas2.workers.dev";
+const WORKER_URL="https://wuajaja.scottvillegas2.workers.dev";
 const $=id=>document.getElementById(id);
 const lista=$("lista"),msgs=$("msgs"),t=$("t"),btn=$("enviar"),hist=$("hist");
 let chats=[],cur=null,ocupado=false,sample=null;
@@ -75,7 +77,19 @@ if(!Array.isArray(chats))chats=[];
 function guardar(){try{localStorage.setItem("chats-ia",JSON.stringify(chats))}catch(e){}}
 function actual(){return chats.find(c=>c.id===cur)}
 function cerrar(){document.body.classList.remove("open")}
-function burbuja(c,txt){const d=document.createElement("div");d.className="m "+c;d.textContent=txt;lista.append(d);msgs.scrollTop=msgs.scrollHeight;return d}
+function md(s){
+  s=s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const bl=[];
+  s=s.replace(/```[\w-]*\n?([\s\S]*?)```/g,(m,c)=>{bl.push(c);return "@@CB"+(bl.length-1)+"@@"});
+  s=s.replace(/`([^`\n]+)`/g,"<code>$1</code>");
+  s=s.replace(/\*\*([^*\n]+)\*\*/g,"<strong>$1</strong>");
+  s=s.replace(/^\s*[-*]\s+/gm,"• ");
+  s=s.replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>");
+  s=s.replace(/^#{1,6}\s+(.+)$/gm,"<strong>$1</strong>");
+  s=s.replace(/@@CB(\d+)@@/g,(m,i)=>"<pre>"+bl[i]+"</pre>");
+  return s;
+}
+function burbuja(c,txt){const d=document.createElement("div");d.className="m "+c;if(c==="a")d.innerHTML=md(txt);else d.textContent=txt;lista.append(d);msgs.scrollTop=msgs.scrollHeight;return d}
 function vacio(){
   lista.innerHTML="";const d=document.createElement("div");d.className="vacio";
   const l=document.createElement("div");l.className="lg";l.textContent="💬";
@@ -120,7 +134,7 @@ async function enviar(){
         if(!l.startsWith("data:"))continue;
         try{const j=JSON.parse(l.slice(5));
           const p=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts;
-          if(p){txt+=p.map(x=>x.text||"").join("");out.textContent=txt;msgs.scrollTop=msgs.scrollHeight}}catch(_){}
+          if(p){txt+=p.map(x=>x.text||"").join("");out.innerHTML=md(txt);msgs.scrollTop=msgs.scrollHeight}}catch(_){}
       }
     }
     if(!txt)throw {code:0};
