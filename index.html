@@ -111,7 +111,7 @@ async function enviar(){
   try{
     const api=c.msgs.map(m=>({role:m.role,content:m.content}));
     const res=await fetch(WORKER_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:api})});
-    if(!res.ok)throw {code:res.status};
+    if(!res.ok){throw {code:res.status,msg:(await res.text()).slice(0,300)}}
     const rd=res.body.getReader(),dec=new TextDecoder();let buf="",txt="";
     for(;;){
       const {done,value}=await rd.read();if(done)break;
@@ -127,7 +127,7 @@ async function enviar(){
     if(!txt)throw {code:0};
     c.msgs.push({role:"assistant",content:txt});
   }catch(e){
-    out.textContent=e&&e.code===429?"Demasiados mensajes seguidos. Espera un momento.":"Algo salió mal. Inténtalo de nuevo.";
+    out.textContent="Error: "+(e&&e.code!==undefined?e.code+" "+(e.msg||""):String(e));
     c.msgs.pop();
   }finally{guardar();ocupado=false;btn.disabled=false;t.focus()}
 }
