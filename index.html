@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Chat IA</title>
+<meta name="theme-color" content="#c96442">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--side:#f4f4f5;--text:#1a1a1a;--muted:#6b6b72;--accent:#c96442;--border:#e4e4e7;--user:#ececef;--hover:#e8e8ea;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1c1e;--side:#252528;--text:#ececec;--muted:#9a9aa2;--border:#3a3a3e;--user:#303034;--hover:#333337}}
+:root[data-theme="dark"]{--bg:#1c1c1e;--side:#252528;--text:#ececec;--muted:#9a9aa2;--border:#3a3a3e;--user:#303034;--hover:#333337}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0;overflow:hidden}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex}
+button{font:inherit;cursor:pointer;color:inherit}
+#side{width:280px;background:var(--side);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:12px;gap:8px;z-index:20;transition:transform .2s}
+#side h2{font-size:13px;color:var(--muted);margin:10px 8px 2px;font-weight:600}
+#nuevo{display:flex;gap:8px;align-items:center;background:var(--accent);color:#fff;border:0;border-radius:12px;padding:10px 14px;font-weight:600}
+#hist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.it{display:flex;align-items:center;border-radius:10px}
+.it:hover,.it.on{background:var(--hover)}
+.it .n{flex:1;text-align:left;background:none;border:0;padding:9px 10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.it .x{background:none;border:0;color:var(--muted);padding:6px 10px}
+#veil{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:15}
+main{flex:1;display:flex;flex-direction:column;min-width:0;height:100%}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}
+header h1{font-size:16px;margin:0;flex:1;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ic{background:none;border:0;font-size:20px;width:38px;height:38px;border-radius:10px}
+.ic:hover{background:var(--hover)}
+#msgs{flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.m{white-space:pre-wrap;overflow-wrap:anywhere}
+.m.u{align-self:flex-end;background:var(--user);padding:10px 14px;border-radius:18px;max-width:85%}
+.vacio{text-align:center;color:var(--muted);margin-top:16vh}
+.vacio .lg{font-size:44px}
+.vacio h2{color:var(--text);font-size:24px;margin:8px 0 6px}
+.sug{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.sug button{background:var(--side);border:1px solid var(--border);border-radius:14px;padding:8px 12px;font-size:14px}
+form{padding:8px 12px 12px}
+.caja{max-width:720px;margin:0 auto;display:flex;gap:8px;align-items:flex-end;background:var(--side);border:1px solid var(--border);border-radius:24px;padding:8px 8px 8px 16px}
+textarea{flex:1;border:0;outline:0;background:none;color:var(--text);font:inherit;resize:none;max-height:160px;padding:6px 0}
+#enviar{background:var(--accent);color:#fff;border:0;border-radius:50%;width:36px;height:36px;font-size:18px}
+#enviar:disabled{opacity:.4}
+@media (max-width:760px){
+#side{position:fixed;top:0;bottom:0;left:0;transform:translateX(-100%);padding-top:calc(12px + env(safe-area-inset-top,0px))}
+body.open #side{transform:none}body.open #veil{display:block}}
+@media (min-width:761px){#menu{display:none}}
+</style>
+</head>
+<body>
+<div id="veil"></div>
+<aside id="side">
+<button id="nuevo" type="button">✎ Nuevo chat</button>
+<h2>Historial</h2>
+<div id="hist"></div>
+</aside>
+<main>
+<header><button class="ic" id="menu" type="button" aria-label="Menú">☰</button><h1 id="tit">Chat IA</h1><button class="ic" id="nuevo2" type="button" aria-label="Nuevo chat">✎</button></header>
+<div id="msgs"><div class="wrap" id="lista"></div></div>
+<form onsubmit="return false"><div class="caja"><textarea id="t" rows="1" placeholder="Escribe un mensaje…"></textarea><button id="enviar" type="button" aria-label="Enviar">↑</button></div></form>
+</main>
+<script>
+const WORKER_URL="https://TU-WORKER.TU-USUARIO.workers.dev"; // <- pega aquí la URL de tu Worker
+const SISTEMA_NO_USADO="Eres un asistente de IA útil, claro y amable. Responde siempre en el idioma del usuario, con respuestas directas y bien organizadas.";
+const $=id=>document.getElementById(id);
+const lista=$("lista"),msgs=$("msgs"),t=$("t"),btn=$("enviar"),hist=$("hist");
+let chats=[],cur=null,ocupado=false,sample=null;
+try{chats=JSON.parse(localStorage.getItem("chats-ia")||"[]")}catch(e){chats=[]}
+if(!Array.isArray(chats))chats=[];
+function guardar(){try{localStorage.setItem("chats-ia",JSON.stringify(chats))}catch(e){}}
+function actual(){return chats.find(c=>c.id===cur)}
+function cerrar(){document.body.classList.remove("open")}
+function burbuja(c,txt){const d=document.createElement("div");d.className="m "+c;d.textContent=txt;lista.append(d);msgs.scrollTop=msgs.scrollHeight;return d}
+function vacio(){
+  lista.innerHTML="";const d=document.createElement("div");d.className="vacio";
+  const l=document.createElement("div");l.className="lg";l.textContent="💬";
+  const h=document.createElement("h2");h.textContent="¿En qué te ayudo hoy?";
+  const s=document.createElement("div");s.className="sug";
+  ["Explícame algo fácil","Ayúdame a escribir un mensaje","Dame ideas para un proyecto"].forEach(x=>{const b=document.createElement("button");b.type="button";b.textContent=x;b.onclick=()=>{t.value=x;enviar()};s.append(b)});
+  d.append(l,h,s);lista.append(d);
+}
+function renderSide(){
+  hist.innerHTML="";
+  chats.slice().reverse().forEach(c=>{
+    const r=document.createElement("div");r.className="it"+(c.id===cur?" on":"");
+    const n=document.createElement("button");n.type="button";n.className="n";n.textContent=c.title;n.onclick=()=>abrir(c.id);
+    const x=document.createElement("button");x.type="button";x.className="x";x.textContent="✕";x.setAttribute("aria-label","Borrar");
+    x.onclick=()=>{chats=chats.filter(k=>k.id!==c.id);guardar();if(cur===c.id)nuevo();else renderSide()};
+    r.append(n,x);hist.append(r);
+  });
+}
+function abrir(id){
+  cur=id;const c=actual();lista.innerHTML="";
+  c.msgs.forEach(m=>burbuja(m.role==="user"?"u":"a",m.content));
+  $("tit").textContent=c.title;renderSide();cerrar();
+}
+function nuevo(){cur=null;$("tit").textContent="Chat IA";vacio();renderSide();cerrar();t.focus()}
+async function enviar(){
+  const q=t.value.trim();if(!q||ocupado)return;
+  if(!cur){const c={id:String(Date.now()),title:q.slice(0,40),msgs:[]};chats.push(c);cur=c.id;lista.innerHTML="";$("tit").textContent=c.title}
+  const c=actual();
+  ocupado=true;btn.disabled=true;t.value="";t.style.height="auto";
+  burbuja("u",q);c.msgs.push({role:"user",content:q});guardar();renderSide();
+  const out=burbuja("a","…");
+  try{
+    const api=c.msgs.map(m=>({role:m.role,content:m.content}));
+    const res=await fetch(WORKER_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:api})});
+    if(!res.ok)throw {code:res.status};
+    const rd=res.body.getReader(),dec=new TextDecoder();let buf="",txt="";
+    for(;;){
+      const {done,value}=await rd.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const ls=buf.split("\n");buf=ls.pop();
+      for(const l of ls){
+        if(!l.startsWith("data:"))continue;
+        try{const j=JSON.parse(l.slice(5));
+          const p=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts;
+          if(p){txt+=p.map(x=>x.text||"").join("");out.textContent=txt;msgs.scrollTop=msgs.scrollHeight}}catch(_){}
+      }
+    }
+    if(!txt)throw {code:0};
+    c.msgs.push({role:"assistant",content:txt});
+  }catch(e){
+    out.textContent=e&&e.code===429?"Demasiados mensajes seguidos. Espera un momento.":"Algo salió mal. Inténtalo de nuevo.";
+    c.msgs.pop();
+  }finally{guardar();ocupado=false;btn.disabled=false;t.focus()}
+}
+btn.onclick=enviar;
+t.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&matchMedia("(min-width:761px)").matches){e.preventDefault();enviar()}});
+t.addEventListener("input",()=>{t.style.height="auto";t.style.height=Math.min(t.scrollHeight,160)+"px"});
+$("nuevo").onclick=nuevo;$("nuevo2").onclick=nuevo;
+$("menu").onclick=()=>document.body.classList.add("open");$("veil").onclick=cerrar;
+vacio();renderSide();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
